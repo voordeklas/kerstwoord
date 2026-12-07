@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kerstwoord raden</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --nacht:#0b2340; --diepnacht:#061629; --groen:#1f7a4a; --donkergroen:#0f4d2e;
+    --goud:#f5c84c; --rood:#d62839; --sneeuw:#f4f8ff; --grijs:#6c7a89;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; font-family:'Fredoka',system-ui,sans-serif; color:var(--sneeuw);
+    background:radial-gradient(circle at 50% -10%, #1c4a7a 0%, var(--nacht) 45%, var(--diepnacht) 100%);
+    display:flex; flex-direction:column; align-items:center; overflow-x:hidden;
+  }
+  #sneeuw{ position:fixed; inset:0; pointer-events:none; z-index:0 }
+  header,main{ position:relative; z-index:1 }
+  header{ text-align:center; padding:16px 12px 2px }
+  h1{ margin:0; font-size:clamp(28px,4.5vw,56px); color:var(--goud); text-shadow:0 3px 0 rgba(0,0,0,.3) }
+  .sub{ font-size:clamp(14px,1.6vw,20px); opacity:.9; margin-top:4px }
+  main{ width:min(1250px,96vw); display:flex; flex-direction:column; align-items:center; gap:16px; padding:8px 0 28px }
+
+  /* woord */
+  #woord{ --n:10; --gap:clamp(4px,0.8vw,12px);
+          --vak:min(70px, calc((min(1250px,96vw) - (var(--n) - 1) * var(--gap)) / var(--n)));
+          display:flex; flex-wrap:nowrap; justify-content:center; gap:var(--gap); width:100%; margin-top:6px }
+  .vak{ flex:0 0 var(--vak); width:var(--vak); height:calc(var(--vak) * 1.35);
+        border-bottom:max(3px, calc(var(--vak) * .08)) solid var(--sneeuw);
+        display:flex; align-items:flex-end; justify-content:center;
+        font-size:calc(var(--vak) * .9); font-weight:700; line-height:1; padding-bottom:3px }
+  .vak.nieuw{ animation:plop .45s ease }
+  .vak.onthuld{ color:var(--goud) }
+  @keyframes plop{ 0%{transform:scale(.2)} 70%{transform:scale(1.25)} 100%{transform:scale(1)} }
+  #hint{ font-size:clamp(16px,2vw,24px); color:var(--goud); min-height:1.4em; text-align:center }
+
+  /* speelveld */
+  .veld{ display:grid; grid-template-columns:minmax(260px,38%) 1fr; gap:22px; width:100%; align-items:center }
+  #boomvak{ background:rgba(255,255,255,.06); border:3px dashed rgba(245,200,76,.5); border-radius:22px; padding:8px 8px 4px; text-align:center }
+  #boom{ width:100%; height:auto; display:block; max-height:44vh }
+  #teller{ font-size:clamp(16px,2vw,24px); padding:2px 0 6px }
+  #teller b{ color:var(--goud); font-size:1.25em }
+  #melding{ min-height:1.4em; font-size:clamp(15px,1.8vw,21px); color:#ffd9de }
+
+  .pakje{ transform-box:fill-box; transform-origin:50% 100%; transition:transform .7s cubic-bezier(.5,-0.4,.7,1), opacity .7s }
+  .pakje.weg{ transform:translateY(-120px) scale(.2) rotate(25deg); opacity:0 }
+  .lampje{ transition:fill .3s, filter .3s }
+  .aan .lampje{ animation:twinkel 1.1s infinite alternate }
+  .aan .lampje:nth-child(3n){ animation-delay:.35s } .aan .lampje:nth-child(3n+1){ animation-delay:.7s }
+  @keyframes twinkel{ from{ filter:brightness(.8) } to{ filter:brightness(1.8) drop-shadow(0 0 6px #fff6c0) } }
+  #piek{ transition:filter .4s }
+  .aan #piek{ filter:drop-shadow(0 0 14px #fff2a8) brightness(1.3) }
+
+  /* toetsen */
+  #rechts{ display:flex; flex-direction:column; gap:14px }
+  #toetsen{ display:grid; grid-template-columns:repeat(7,1fr); gap:8px }
+  .toets{ font:inherit; font-weight:700; font-size:clamp(18px,2.3vw,32px); padding:clamp(8px,1.1vw,15px) 0;
+          border:none; border-radius:12px; background:var(--sneeuw); color:var(--donkergroen);
+          cursor:pointer; box-shadow:0 4px 0 rgba(0,0,0,.35); transition:transform .08s }
+  .toets:active{ transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.35) }
+  .toets.goed{ background:var(--groen); color:#fff; cursor:default }
+  .toets.mis{ background:var(--grijs); color:#ccd; cursor:default; text-decoration:line-through }
+  .toets:disabled{ box-shadow:none }
+  #fout{ min-height:1.4em; font-size:clamp(15px,1.8vw,22px); letter-spacing:3px; text-align:center }
+  #fout span{ text-decoration:line-through; opacity:.7; margin:0 4px }
+
+  .knoppen{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center }
+  .knop{ font:inherit; font-weight:600; font-size:clamp(14px,1.5vw,19px); padding:10px 18px; border-radius:999px;
+         border:2px solid var(--goud); background:transparent; color:var(--goud); cursor:pointer }
+  .knop.vol{ background:var(--goud); color:var(--donkergroen) }
+
+  /* overlays */
+  .scherm{ position:fixed; inset:0; background:rgba(4,14,28,.88); display:none; align-items:center; justify-content:center; z-index:10; padding:20px }
+  .scherm.open{ display:flex }
+  .kaart{ background:var(--sneeuw); color:var(--donkergroen); border-radius:26px; padding:26px 30px; max-width:760px; width:100%;
+          text-align:center; box-shadow:0 20px 50px rgba(0,0,0,.5); border:6px solid var(--goud); max-height:94vh; overflow:auto }
+  .kaart h2{ margin:0 0 8px; font-size:clamp(26px,4vw,44px) }
+  .kaart p{ font-size:clamp(16px,2vw,21px); margin:8px 0 }
+  .kaart .groot{ font-size:clamp(28px,5vw,56px); font-weight:700; letter-spacing:3px; color:var(--rood); margin:10px 0; word-break:break-all }
+  .kaart input{ font:inherit; font-size:20px; padding:10px 14px; border-radius:12px; border:2px solid var(--groen); width:100%; text-align:center; text-transform:uppercase }
+  .kaart .knop{ color:var(--groen); border-color:var(--groen); margin-top:12px }
+  .kaart .knop.vol{ background:var(--groen); color:#fff }
+  .klein{ font-size:15px !important; opacity:.75 }
+  .niveaus{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:14px 0 }
+  .niveau{ font:inherit; border:3px solid var(--groen); background:#fff; border-radius:18px; padding:14px 10px; cursor:pointer;
+           color:var(--donkergroen); transition:transform .1s }
+  .niveau:hover{ transform:translateY(-3px); background:#eef9f1 }
+  .niveau .emoji{ font-size:42px; display:block }
+  .niveau b{ display:block; font-size:21px; margin:4px 0 }
+  .niveau small{ display:block; font-size:14px; opacity:.85; line-height:1.3 }
+  .niveau .sterren{ color:var(--goud); font-size:20px; text-shadow:0 1px 0 #0f4d2e }
+  .scheiding{ display:flex; align-items:center; gap:10px; margin:14px 0 8px; font-size:15px; opacity:.7 }
+  .scheiding:before,.scheiding:after{ content:""; flex:1; border-top:2px dashed #9bbfa8 }
+  .eigenrij{ display:flex; gap:8px } .eigenrij input{ flex:1 } .eigenrij .knop{ margin-top:0; white-space:nowrap }
+  #confetti{ position:fixed; inset:0; pointer-events:none; z-index:20 }
+
+  @media (max-width:800px){
+    .veld{ grid-template-columns:1fr }
+    #boom{ max-height:36vh }
+    .niveaus{ grid-template-columns:1fr }
+    .eigenrij{ flex-direction:column }
+  }
+</style>
+</head>
+<body>
+<canvas id="sneeuw"></canvas>
+
+<header>
+  <h1>🎄 Kerstwoord raden 🎄</h1>
+  <div class="sub">Raad het woord vóórdat alle pakjes onder de boom verdwenen zijn! · <span id="niveaulabel"></span><span id="ronde">Ronde 1</span></div>
+</header>
+
+<main>
+  <div id="woord"></div>
+  <div id="hint"></div>
+
+  <div class="veld">
+    <div id="boomvak">
+      <svg id="boom" viewBox="0 0 500 460" aria-label="Kerstboom met pakjes">
+        <!-- stam -->
+        <rect x="228" y="330" width="44" height="50" rx="4" fill="#6b3f1f"/>
+        <!-- boom -->
+        <polygon points="250,40 330,150 170,150" fill="#2e9a5c"/>
+        <polygon points="250,95 360,235 140,235" fill="#23854e"/>
+        <polygon points="250,170 395,335 105,335" fill="#1c7042"/>
+        <!-- slinger -->
+        <path d="M190 138 Q250 160 312 128" stroke="#f5c84c" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"/>
+        <path d="M160 222 Q250 252 345 210" stroke="#f5c84c" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"/>
+        <path d="M128 318 Q250 352 378 300" stroke="#f5c84c" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"/>
+        <!-- lampjes / ballen -->
+        <g id="lampjes">
+          <circle class="lampje" cx="232" cy="118" r="9" fill="#d62839"/>
+          <circle class="lampje" cx="275" cy="132" r="8" fill="#4ea8ff"/>
+          <circle class="lampje" cx="205" cy="190" r="9" fill="#f5c84c"/>
+          <circle class="lampje" cx="300" cy="200" r="10" fill="#d62839"/>
+          <circle class="lampje" cx="250" cy="215" r="8" fill="#ffffff"/>
+          <circle class="lampje" cx="170" cy="280" r="10" fill="#4ea8ff"/>
+          <circle class="lampje" cx="230" cy="292" r="9" fill="#d62839"/>
+          <circle class="lampje" cx="290" cy="270" r="10" fill="#f5c84c"/>
+          <circle class="lampje" cx="345" cy="290" r="9" fill="#ffffff"/>
+          <circle class="lampje" cx="200" cy="245" r="7" fill="#ff8fd0"/>
+          <circle class="lampje" cx="325" cy="245" r="7" fill="#ff8fd0"/>
+        </g>
+        <!-- piek -->
+        <polygon id="piek" points="250,8 259,32 285,32 264,47 272,72 250,57 228,72 236,47 215,32 241,32" fill="#f5c84c" stroke="#c99a1e" stroke-width="2"/>
+        <!-- grond -->
+        <ellipse cx="250" cy="425" rx="235" ry="26" fill="#e8f0fb" opacity=".9"/>
+        <g id="pakjes"></g>
+      </svg>
+      <div id="teller"><b>10</b> pakjes onder de boom</div>
+      <div id="melding"></div>
+    </div>
+
+    <div id="rechts">
+      <div id="toetsen"></div>
+      <div id="fout"></div>
+      <div class="knoppen">
+        <button class="knop" id="hintknop">💡 Hint</button>
+        <button class="knop" id="oplossenknop">Woord raden</button>
+        <button class="knop" id="instelknop">⚙️ Ander niveau of eigen woord</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Instellen -->
+<div class="scherm open" id="instel">
+  <div class="kaart">
+    <h2>Hoe moeilijk wordt het vandaag?</h2>
+    <p>Kies een niveau. Er liggen 10 pakjes onder de boom. Bij elke foute letter verdwijnt er één!</p>
+    <div class="niveaus">
+      <button class="niveau" data-niveau="1">
+        <span class="emoji">🧝</span><b>Elfje</b><span class="sterren">★</span>
+        <small>Net begonnen in de cadeauwerkplaats.<br>Korte woorden.</small>
+      </button>
+      <button class="niveau" data-niveau="2">
+        <span class="emoji">🦌</span><b>Rendier</b><span class="sterren">★★</span>
+        <small>Vliegt al zonder te botsen.<br>Langere woorden.</small>
+      </button>
+      <button class="niveau" data-niveau="3">
+        <span class="emoji">🎅</span><b>Kerstman zelf</b><span class="sterren">★★★</span>
+        <small>Alleen voor echte puzzelkampioenen.<br>Hele lange woorden.</small>
+      </button>
+    </div>
+    <div class="scheiding">of de juf/meester kiest zelf</div>
+    <div class="eigenrij">
+      <input type="password" id="eigenwoord" placeholder="eigen woord (de klas ziet het niet)" autocomplete="off">
+      <button class="knop vol" id="starteigen">Start</button>
+    </div>
+    <p class="klein">Tip: laat de leerlingen klikken op het digibord of typ letters op het toetsenbord.</p>
+  </div>
+</div>
+
+<!-- Raden -->
+<div class="scherm" id="raadscherm">
+  <div class="kaart">
+    <h2>Weet de klas het woord?</h2>
+    <input type="text" id="raadinput" placeholder="typ het woord" autocomplete="off">
+    <div class="knoppen">
+      <button class="knop vol" id="raadcheck">Controleer</button>
+      <button class="knop" id="raadsluit">Toch nog niet</button>
+    </div>
+    <p id="raadmelding"></p>
+  </div>
+</div>
+
+<!-- Einde -->
+<div class="scherm" id="einde">
+  <div class="kaart">
+    <h2 id="eindtitel"></h2>
+    <div class="groot" id="eindwoord"></div>
+    <p id="eindtekst"></p>
+    <div class="knoppen">
+      <button class="knop vol" id="nieuweronde">Nog een ronde</button>
+      <button class="knop" id="eindinstel">Ander niveau of eigen woord</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+const NIVEAUS = {
+  1: { naam:"Elfje", emoji:"🧝", woorden:[
+    { w:"BOOM", h:"Die zet je in huis en versier je." },
+    { w:"PIEK", h:"Die zet je bovenop de kerstboom." },
+    { w:"STER", h:"Die schittert aan de hemel en soms bovenin de boom." },
+    { w:"SLEE", h:"Hiermee glijd je de heuvel af." },
+    { w:"KAARS", h:"Die steek je aan voor gezellig licht." },
+    { w:"ENGEL", h:"Hij heeft vleugels en hangt soms in de boom." },
+    { w:"KRANS", h:"Een rond ding van groen dat je aan de deur hangt." },
+    { w:"SNEEUW", h:"Wit en koud, het valt uit de lucht." },
+    { w:"HULST", h:"Een plant met stekelige blaadjes en rode besjes." },
+    { w:"MUTS", h:"Die zet je op tegen de kou." }
+  ]},
+  2: { naam:"Rendier", emoji:"🦌", woorden:[
+    { w:"KERSTBOOM", h:"Groen, versierd en vol lampjes." },
+    { w:"SNEEUWPOP", h:"Hij heeft een wortel als neus." },
+    { w:"KERSTSTOL", h:"Brood met amandelspijs en rozijnen." },
+    { w:"RENDIER", h:"Hij trekt de arrenslee door de lucht." },
+    { w:"KERSTBAL", h:"Glimmend en rond, hij hangt in de boom." },
+    { w:"SLINGERS", h:"Lange versieringen die je ophangt." },
+    { w:"KERSTLIED", h:"Dit zing je samen in december." },
+    { w:"KERSTMARKT", h:"Hier koop je warme chocomel en cadeautjes in kraampjes." },
+    { w:"IJSPEGEL", h:"Een puntig stuk ijs dat aan de dakgoot hangt." },
+    { w:"KERSTKAART", h:"Die stuur je naar familie en vrienden." }
+  ]},
+  3: { naam:"Kerstman zelf", emoji:"🎅", woorden:[
+    { w:"KERSTVERLICHTING", h:"Hierdoor schittert de hele straat in december." },
+    { w:"SNEEUWVLOKJES", h:"Geen twee zijn er precies hetzelfde." },
+    { w:"KERSTBOOMVERSIERING", h:"Ballen, slingers en lampjes bij elkaar." },
+    { w:"DENNENNAALDEN", h:"Die vind je in januari nog overal op de vloer." },
+    { w:"KERSTVAKANTIE", h:"Twee weken geen school!" },
+    { w:"GOURMETSTEL", h:"Hierop bak je zelf kleine stukjes vlees en groente aan tafel." },
+    { w:"PEPERKOEKHUISJE", h:"Een huisje dat je kunt opeten." },
+    { w:"SNEEUWBALLENGEVECHT", h:"Koude handen, rode wangen en veel gelach." },
+    { w:"KERSTPAKKET", h:"Een doos vol lekkers die volwassenen van hun werk krijgen." },
+    { w:"ARRENSLEE", h:"Hiermee vliegt de Kerstman door de lucht." }
+  ]}
+};
+const MAX = 10;
+const KLEUREN = [["#d62839","#f5c84c"],["#4ea8ff","#ffffff"],["#f5c84c","#d62839"],["#8e5bd6","#f5c84c"],
+                 ["#ffffff","#1f7a4a"],["#ff8fd0","#ffffff"],["#1f9a6a","#f5c84c"],["#ff7f3f","#4ea8ff"],
+                 ["#e63958","#ffffff"],["#3fc1c9","#d62839"]];
+// posities onder de boom: achterste rij eerst getekend
+const PLEKKEN = [
+  {x:110,y:355,b:50,h:42},{x:175,y:350,b:46,h:46},{x:290,y:352,b:52,h:44},{x:350,y:356,b:48,h:40},
+  {x:60,y:378,b:58,h:46},{x:130,y:384,b:54,h:42},{x:200,y:376,b:62,h:52},{x:275,y:384,b:56,h:42},{x:340,y:380,b:60,h:48},{x:410,y:382,b:54,h:44}
+];
+const PECH = ["Oei, er verdwijnt een pakje!","Hé! Waar gaat dat pakje heen?","Weer een pakje foetsie…","Snel, voordat ze allemaal weg zijn!","Psst… er sluipt iemand weg met een pakje!"];
+const WINTEKST = {
+  0: "Knap gedaan! De boom straalt en alle pakjes die er nog liggen, zijn voor jullie. 🎁",
+  1: "Goed gedaan, elfjes! Jullie mogen door naar Rendier. 🦌",
+  2: "Wauw, echte rendieren! Durven jullie het niveau van de Kerstman zelf aan? 🎅",
+  3: "Ongelooflijk! Zelfs de Kerstman laat van verbazing zijn koekje vallen. 🍪"
+};
+
+let niveau=null, woord="", hint="", geraden=new Set(), fouten=[], klaar=false, ronde=1, gebruikt=new Set(), wegVolgorde=[];
+
+const $ = id => document.getElementById(id);
+const norm = s => s.toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Z]/g,"");
+
+function tekenPakjes(){
+  const g=$("pakjes"); g.innerHTML="";
+  PLEKKEN.forEach((p,i)=>{
+    const [a,b]=KLEUREN[i];
+    const y=p.y+(52-p.h);
+    g.insertAdjacentHTML("beforeend",`
+      <g class="pakje" id="pakje${i}">
+        <rect x="${p.x}" y="${y}" width="${p.b}" height="${p.h}" rx="4" fill="${a}" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>
+        <rect x="${p.x+p.b/2-4}" y="${y}" width="8" height="${p.h}" fill="${b}"/>
+        <rect x="${p.x}" y="${y+p.h/2-4}" width="${p.b}" height="8" fill="${b}" opacity=".9"/>
+        <path d="M${p.x+p.b/2} ${y} c-14 -16 -24 -4 -10 2 Z" fill="${b}"/>
+        <path d="M${p.x+p.b/2} ${y} c14 -16 24 -4 10 2 Z" fill="${b}"/>
+      </g>`);
+  });
+  // willekeurige volgorde waarin pakjes verdwijnen
+  wegVolgorde=[...Array(MAX).keys()].sort(()=>Math.random()-.5);
+}
+
+function bouwToetsen(){
+  const t=$("toetsen"); t.innerHTML="";
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(l=>{
+    const k=document.createElement("button");
+    k.className="toets"; k.textContent=l; k.dataset.l=l;
+    k.onclick=()=>kies(l);
+    t.appendChild(k);
+  });
+}
+
+function tekenWoord(nieuweLetter){
+  const w=$("woord"); w.innerHTML=""; w.style.setProperty("--n", Math.max(woord.length,1));
+  [...woord].forEach(l=>{
+    const v=document.createElement("div"); v.className="vak";
+    if(geraden.has(l)){ v.textContent=l; if(l===nieuweLetter) v.classList.add("nieuw"); }
+    if(klaar) v.classList.add("onthuld");
+    w.appendChild(v);
+  });
+  const over=MAX-fouten.length;
+  $("teller").innerHTML=`<b>${over}</b> ${over===1?"pakje":"pakjes"} onder de boom`;
+  $("fout").innerHTML=fouten.filter(f=>f!=="?").map(f=>`<span>${f}</span>`).join("");
+  $("ronde").textContent="Ronde "+ronde;
+}
+
+function pakjeWeg(){
+  const i=wegVolgorde[fouten.length-1];
+  const p=$("pakje"+i); if(p) p.classList.add("weg");
+  $("melding").textContent=PECH[Math.floor(Math.random()*PECH.length)];
+}
+
+function kies(l){
+  if(klaar || geraden.has(l) || fouten.includes(l)) return;
+  const k=document.querySelector(`.toets[data-l="${l}"]`);
+  k.disabled=true;
+  if(woord.includes(l)){
+    geraden.add(l); k.classList.add("goed"); $("melding").textContent=""; tekenWoord(l);
+    if([...woord].every(x=>geraden.has(x))) setTimeout(()=>einde(true),700);
+  } else {
+    fouten.push(l); k.classList.add("mis"); pakjeWeg(); tekenWoord();
+    if(fouten.length>=MAX) setTimeout(()=>einde(false),1000);
+  }
+}
+
+function start(w,h){
+  woord=norm(w); hint=h||""; geraden=new Set(); fouten=[]; klaar=false;
+  gebruikt.add(woord);
+  $("niveaulabel").textContent = niveau ? NIVEAUS[niveau].emoji+" "+NIVEAUS[niveau].naam+" · " : "✏️ Eigen woord · ";
+  $("hint").textContent=""; $("melding").textContent=""; $("hintknop").style.display=hint?"":"none";
+  $("boom").classList.remove("aan");
+  tekenPakjes(); bouwToetsen(); tekenWoord(); sluitAlles();
+}
+
+function willekeurig(){
+  const lijst=NIVEAUS[niveau].woorden;
+  let opties=lijst.filter(o=>!gebruikt.has(o.w));
+  if(!opties.length){ lijst.forEach(o=>gebruikt.delete(o.w)); opties=lijst.filter(o=>o.w!==woord); }
+  return opties[Math.floor(Math.random()*opties.length)];
+}
+
+function einde(gewonnen){
+  klaar=true; geraden=new Set(woord); tekenWoord();
+  $("eindwoord").textContent=woord;
+  const over=MAX-fouten.length;
+  if(gewonnen){
+    $("boom").classList.add("aan");
+    $("melding").textContent="✨ De boom straalt! ✨";
+    $("eindtitel").textContent="🎉 Geraden! 🎉";
+    $("eindtekst").innerHTML=`Er ${over===1?"ligt":"liggen"} nog <b>${over}</b> ${over===1?"pakje":"pakjes"} onder de boom.<br><b>${WINTEKST[niveau||0]}</b>`;
+    $("nieuweronde").textContent="Nog een woord spelen";
+    confetti();
+  } else {
+    $("melding").textContent="Alle pakjes zijn weg…";
+    $("eindtitel").textContent="🎄 Alle pakjes zijn weg! 🎄";
+    $("eindtekst").innerHTML="Dit was het woord. Niet getreurd: in de volgende ronde liggen er weer 10 pakjes!";
+    $("nieuweronde").textContent="Nog een ronde";
+  }
+  setTimeout(()=>$("einde").classList.add("open"), gewonnen?1400:400);
+}
+
+function sluitAlles(){ document.querySelectorAll(".scherm").forEach(s=>s.classList.remove("open")); }
+
+document.querySelectorAll(".niveau").forEach(k=>k.onclick=()=>{ niveau=+k.dataset.niveau; ronde=1; const o=willekeurig(); start(o.w,o.h); });
+$("starteigen").onclick=()=>{ const w=norm($("eigenwoord").value); if(w.length<2){ $("eigenwoord").focus(); return;} $("eigenwoord").value=""; niveau=null; ronde=1; start(w,""); };
+$("eigenwoord").addEventListener("keydown",e=>{ if(e.key==="Enter") $("starteigen").click(); });
+$("instelknop").onclick=()=>$("instel").classList.add("open");
+$("eindinstel").onclick=()=>{ sluitAlles(); $("instel").classList.add("open"); };
+$("nieuweronde").onclick=()=>{ ronde++; if(niveau){ const o=willekeurig(); start(o.w,o.h); } else { sluitAlles(); $("instel").classList.add("open"); } };
+$("hintknop").onclick=()=>{ $("hint").textContent="💡 "+hint; };
+
+$("oplossenknop").onclick=()=>{ if(klaar) return; $("raadmelding").textContent=""; $("raadinput").value=""; $("raadscherm").classList.add("open"); setTimeout(()=>$("raadinput").focus(),50); };
+$("raadsluit").onclick=()=>$("raadscherm").classList.remove("open");
+$("raadcheck").onclick=()=>{
+  const g=norm($("raadinput").value); if(!g) return;
+  if(g===woord){ $("raadscherm").classList.remove("open"); einde(true); }
+  else {
+    $("raadmelding").textContent="Helaas, dat is het niet. Er verdwijnt een pakje!";
+    fouten.push("?"); pakjeWeg(); tekenWoord();
+    setTimeout(()=>{ $("raadscherm").classList.remove("open"); if(fouten.length>=MAX) einde(false); },1200);
+  }
+};
+$("raadinput").addEventListener("keydown",e=>{ if(e.key==="Enter") $("raadcheck").click(); e.stopPropagation(); });
+
+document.addEventListener("keydown",e=>{
+  if(document.querySelector(".scherm.open")) return;
+  const l=e.key.toUpperCase();
+  if(/^[A-Z]$/.test(l)) kies(l);
+});
+
+/* sneeuw op de achtergrond */
+(function(){
+  const c=$("sneeuw"), x=c.getContext("2d"); let vlokken=[];
+  function maat(){ c.width=innerWidth; c.height=innerHeight;
+    vlokken=Array.from({length:Math.round(innerWidth/14)},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:1+Math.random()*3,v:.3+Math.random()*1,d:Math.random()*6})); }
+  addEventListener("resize",maat); maat();
+  (function stap(){
+    x.clearRect(0,0,c.width,c.height); x.fillStyle="rgba(255,255,255,.8)";
+    vlokken.forEach(f=>{ f.y+=f.v; f.d+=.01; f.x+=Math.sin(f.d)*.4; if(f.y>c.height){ f.y=-5; f.x=Math.random()*c.width; }
+      x.beginPath(); x.arc(f.x,f.y,f.r,0,7); x.fill(); });
+    requestAnimationFrame(stap);
+  })();
+})();
+
+/* confetti */
+function confetti(){
+  const c=$("confetti"), x=c.getContext("2d");
+  c.width=innerWidth; c.height=innerHeight;
+  const kl=["#f5c84c","#ffffff","#d62839","#1f9a6a","#4ea8ff"];
+  const d=Array.from({length:180},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,
+    vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:4+Math.random()*6,k:kl[Math.floor(Math.random()*kl.length)],a:Math.random()*6}));
+  let t=0;
+  (function stap(){
+    x.clearRect(0,0,c.width,c.height);
+    d.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.a+=.1; x.save(); x.translate(p.x,p.y); x.rotate(p.a);
+      x.fillStyle=p.k; x.fillRect(-p.r/2,-p.r/2,p.r,p.r*1.6); x.restore(); });
+    if(++t<260) requestAnimationFrame(stap); else x.clearRect(0,0,c.width,c.height);
+  })();
+}
+
+tekenPakjes(); bouwToetsen(); tekenWoord();
+</script>
+</body>
+</html>
