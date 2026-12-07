@@ -160,6 +160,7 @@
         <button class="knop" id="hintknop">💡 Hint</button>
         <button class="knop" id="oplossenknop">Woord raden</button>
         <button class="knop" id="instelknop">⚙️ Ander niveau of eigen woord</button>
+        <button class="knop" id="geluidknop" title="Geluid aan/uit">🔔 Geluid aan</button>
       </div>
     </div>
   </div>
@@ -311,10 +312,11 @@ function bouwToetsen(){
 }
 
 function tekenWoord(nieuweLetter){
+  let nieuwTeller=0;
   const w=$("woord"); w.innerHTML=""; w.style.setProperty("--n", Math.max(woord.length,1));
   [...woord].forEach(l=>{
     const v=document.createElement("div"); v.className="vak";
-    if(geraden.has(l)){ v.textContent=l; if(l===nieuweLetter) v.classList.add("nieuw"); }
+    if(geraden.has(l)){ v.textContent=l; if(l===nieuweLetter){ v.classList.add("nieuw"); v.style.animationDelay=(nieuwTeller++*0.14)+"s"; } }
     if(klaar) v.classList.add("onthuld");
     w.appendChild(v);
   });
@@ -327,6 +329,7 @@ function tekenWoord(nieuweLetter){
 function pakjeWeg(){
   const i=wegVolgorde[fouten.length-1];
   const p=$("pakje"+i); if(p) p.classList.add("weg");
+  Geluid.fout();
   $("melding").textContent=PECH[Math.floor(Math.random()*PECH.length)];
 }
 
@@ -334,7 +337,9 @@ function kies(l){
   if(klaar || geraden.has(l) || fouten.includes(l)) return;
   const k=document.querySelector(`.toets[data-l="${l}"]`);
   k.disabled=true;
+  Geluid.klik();
   if(woord.includes(l)){
+    Geluid.goed([...woord].filter(x=>x===l).length);
     geraden.add(l); k.classList.add("goed"); $("melding").textContent=""; tekenWoord(l);
     if([...woord].every(x=>geraden.has(x))) setTimeout(()=>einde(true),700);
   } else {
@@ -364,6 +369,7 @@ function einde(gewonnen){
   $("eindwoord").textContent=woord;
   const over=MAX-fouten.length;
   if(gewonnen){
+    Geluid.winst();
     $("boom").classList.add("aan");
     $("melding").textContent="✨ De boom straalt! ✨";
     $("eindtitel").textContent="🎉 Geraden! 🎉";
@@ -371,6 +377,7 @@ function einde(gewonnen){
     $("nieuweronde").textContent="Nog een woord spelen";
     confetti();
   } else {
+    Geluid.verlies();
     $("melding").textContent="Alle pakjes zijn weg…";
     $("eindtitel").textContent="🎄 Alle pakjes zijn weg! 🎄";
     $("eindtekst").innerHTML="Dit was het woord. Niet getreurd: in de volgende ronde liggen er weer 10 pakjes!";
@@ -381,13 +388,13 @@ function einde(gewonnen){
 
 function sluitAlles(){ document.querySelectorAll(".scherm").forEach(s=>s.classList.remove("open")); }
 
-document.querySelectorAll(".niveau").forEach(k=>k.onclick=()=>{ niveau=+k.dataset.niveau; ronde=1; const o=willekeurig(); start(o.w,o.h); });
+document.querySelectorAll(".niveau").forEach(k=>k.onclick=()=>{ Geluid.start(); niveau=+k.dataset.niveau; ronde=1; const o=willekeurig(); start(o.w,o.h); });
 $("starteigen").onclick=()=>{ const w=norm($("eigenwoord").value); if(w.length<2){ $("eigenwoord").focus(); return;} $("eigenwoord").value=""; niveau=null; ronde=1; start(w,""); };
 $("eigenwoord").addEventListener("keydown",e=>{ if(e.key==="Enter") $("starteigen").click(); });
 $("instelknop").onclick=()=>$("instel").classList.add("open");
 $("eindinstel").onclick=()=>{ sluitAlles(); $("instel").classList.add("open"); };
 $("nieuweronde").onclick=()=>{ ronde++; if(niveau){ const o=willekeurig(); start(o.w,o.h); } else { sluitAlles(); $("instel").classList.add("open"); } };
-$("hintknop").onclick=()=>{ $("hint").textContent="💡 "+hint; };
+$("hintknop").onclick=()=>{ Geluid.hint(); $("hint").textContent="💡 "+hint; };
 
 $("oplossenknop").onclick=()=>{ if(klaar) return; $("raadmelding").textContent=""; $("raadinput").value=""; $("raadscherm").classList.add("open"); setTimeout(()=>$("raadinput").focus(),50); };
 $("raadsluit").onclick=()=>$("raadscherm").classList.remove("open");
@@ -407,6 +414,67 @@ document.addEventListener("keydown",e=>{
   const l=e.key.toUpperCase();
   if(/^[A-Z]$/.test(l)) kies(l);
 });
+
+/* kerstgeluiden: alles wordt live gemaakt met Web Audio, er zijn geen geluidsbestanden nodig */
+const Geluid = (()=>{
+  let ctx=null, master=null, aan=true;
+  try{ aan = localStorage.getItem("kerstwoord-geluid")!=="uit"; }catch(e){}
+  function ac(){
+    if(!aan) return null;
+    if(!ctx){
+      const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null;
+      ctx=new AC(); master=ctx.createGain(); master.gain.value=.55; master.connect(ctx.destination);
+    }
+    if(ctx.state==="suspended") ctx.resume();
+    return ctx;
+  }
+  // klokje: grondtoon + inharmonische boventonen, die snel uitsterven
+  function bel(freq, t=0, duur=1.4, vol=.25){
+    const c=ac(); if(!c) return; const s=c.currentTime+t;
+    [[1,1],[2.76,.45],[5.4,.22],[8.9,.08]].forEach(([m,a])=>{
+      const o=c.createOscillator(), g=c.createGain();
+      o.type="sine"; o.frequency.value=freq*m;
+      g.gain.setValueAtTime(0,s); g.gain.linearRampToValueAtTime(vol*a,s+.005);
+      g.gain.exponentialRampToValueAtTime(.0001,s+duur/(m*.6+.4));
+      o.connect(g); g.connect(master); o.start(s); o.stop(s+duur+.1);
+    });
+  }
+  // sleebelletjes: korte tikjes gefilterde ruis
+  let ruis=null;
+  function rammel(t=0, aantal=6, vol=.18){
+    const c=ac(); if(!c) return;
+    if(!ruis){ ruis=c.createBuffer(1,c.sampleRate*.2,c.sampleRate); const d=ruis.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+    for(let i=0;i<aantal;i++){
+      const s=c.currentTime+t+i*.055+Math.random()*.02;
+      const b=c.createBufferSource(); b.buffer=ruis;
+      const f=c.createBiquadFilter(); f.type="bandpass"; f.frequency.value=6500+Math.random()*2500; f.Q.value=7;
+      const g=c.createGain(); g.gain.setValueAtTime(vol,s); g.gain.exponentialRampToValueAtTime(.0001,s+.09);
+      b.connect(f); f.connect(g); g.connect(master); b.start(s); b.stop(s+.12);
+      bel(2600+Math.random()*900, t+i*.055, .25, .03);
+    }
+  }
+  const NOOT={C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99,A5:880,B5:987.77,C6:1046.5,D6:1174.66,E6:1318.5,G6:1567.98,C7:2093};
+  const PENTA=[NOOT.C6,NOOT.D6,NOOT.E6,NOOT.G6,1760,NOOT.C7];
+  return {
+    klik(){ bel(NOOT.G6,0,.35,.08); },
+    goed(n){ for(let i=0;i<n;i++) bel(PENTA[i%PENTA.length]*(i>=PENTA.length?2:1)/1.0, i*.14, 1.6, .2); rammel(0,3,.06); },
+    fout(){ bel(NOOT.E5,0,.9,.18); bel(NOOT.C5*0.94,.18,1.1,.18); rammel(.05,8,.16); },
+    hint(){ bel(NOOT.E6,0,1,.12); bel(NOOT.G6,.12,1,.12); },
+    start(){ [NOOT.C6,NOOT.E6,NOOT.G6,NOOT.C7].forEach((f,i)=>bel(f,i*.09,1.5,.14)); rammel(0,5,.1); },
+    // Jingle Bells (traditioneel, 1857) – eerste regel
+    winst(){
+      const m=[["E5",.25],["E5",.25],["E5",.5],["E5",.25],["E5",.25],["E5",.5],["E5",.25],["G5",.25],["C5",.375],["D5",.125],["E5",1]];
+      let t=0; m.forEach(([n,d])=>{ bel(NOOT[n]*2,t,1.2,.2); bel(NOOT[n],t,1.2,.1); t+=d*.62; });
+      rammel(0,14,.12); rammel(1.2,14,.12); rammel(2.4,10,.12);
+    },
+    verlies(){ [NOOT.G5,NOOT.E5,NOOT.D5,NOOT.C5].forEach((f,i)=>bel(f,i*.28,1.6,.16)); },
+    aan(){ return aan; },
+    zet(v){ aan=v; try{ localStorage.setItem("kerstwoord-geluid", v?"aan":"uit"); }catch(e){} if(!v && ctx) ctx.suspend(); }
+  };
+})();
+function toonGeluidknop(){ $("geluidknop").textContent = Geluid.aan() ? "🔔 Geluid aan" : "🔕 Geluid uit"; }
+$("geluidknop").onclick=()=>{ Geluid.zet(!Geluid.aan()); toonGeluidknop(); if(Geluid.aan()) Geluid.hint(); };
+toonGeluidknop();
 
 /* sneeuw op de achtergrond */
 (function(){
